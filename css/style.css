@@ -22,7 +22,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-
 .face i{font:800 2rem/1 "Segoe UI",sans-serif;color:#fff}
 .face:hover{background:#dbe8e4}.face[aria-checked=true]{background:var(--ink);color:#fff}
 .any{grid-column:span 1}
-#games{display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem;background:#dbe8e4;border-radius:14px;padding:.3rem}#games button{font-weight:600;padding:.6rem .2rem;border-radius:11px;white-space:nowrap}#games button:hover{background:#c9dcd6}#games [aria-checked=true]{background:var(--ink)!important;color:#fff}
+#games{display:grid;grid-template-columns:repeat(4,auto);gap:.15rem;background:#dbe8e4;border-radius:14px;padding:.3rem}#games button{font-weight:600;font-size:.84rem;padding:.65rem .2rem;border-radius:11px;white-space:nowrap}#games button:hover{background:#c9dcd6}#games [aria-checked=true]{background:var(--ink)!important;color:#fff}
 #meter{position:fixed;left:50%;top:max(4.6rem,calc(env(safe-area-inset-top) + 4rem));translate:-50% 0;width:min(320px,70vw);color:#fff;font-weight:700;text-align:center;text-shadow:0 1px 6px #0008;opacity:0;transition:opacity .2s;pointer-events:none}#meter.on{opacity:1}#meter div{position:relative;height:16px;border-radius:8px;background:#12302db0;margin-top:.3rem;overflow:hidden}#meter i{display:block;height:100%;background:var(--pop);transform:scaleX(0);transform-origin:left}#meter b{position:absolute;top:0;bottom:0;left:80%;width:4px;background:#fff}
 label{font-weight:700;display:block}output{font-weight:500;display:block}
 input[type=range]{width:100%;accent-color:var(--deep);height:28px;cursor:pointer}
