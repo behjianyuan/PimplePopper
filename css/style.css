@@ -1,5 +1,6 @@
 :root{--ink:#12302d;--mist:#eef4f2;--line:#c9d8d4;--pop:#ff6b57;--deep:#c93a27;color-scheme:light}
 *{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
 html,body{height:100%;overflow:hidden;background:#1f4642;color:var(--ink);font:500 16px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 h1{font:800 clamp(2.1rem,4.2vw,3.3rem)/.95 "Arial Rounded MT Bold","SF Pro Rounded",ui-rounded,"Segoe UI Black","Segoe UI",sans-serif;letter-spacing:-.03em;text-wrap:balance}

@@ -1,5 +1,6 @@
 // Skin: a baked complexion texture plus a live shader for pores, light scattering, pimples, wounds, cream and patches.
 import * as THREE from 'three';
+import { Q } from './quality.js';
 export const MAX_P = 40;
 export const NOISE = /* glsl */`
 float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
@@ -18,14 +19,15 @@ const LIP_OUT = [[-2.53,-3.52],[-2.1,-3.12],[-1.70,-2.80],[-1.2,-2.56],[-.73,-2.
 export class Skin {
   constructor(renderer, head) {
     this.r = renderer; this.head = head;
-    this.rt = new THREE.WebGLRenderTarget(4096, 2048, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8, depthBuffer: false });
+    this.rt = new THREE.WebGLRenderTarget(...Q.bake, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: Q.aniso, depthBuffer: false });
+    this.raw = new THREE.WebGLRenderTarget(...Q.bake, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
     this.creamCanvas = document.createElement('canvas'); this.creamCanvas.width = this.creamCanvas.height = 1024;
     this.cream2d = this.creamCanvas.getContext('2d'); this.creamTex = new THREE.CanvasTexture(this.creamCanvas); this.creamTex.colorSpace = THREE.NoColorSpace; this.clearCream();
     const arr = () => Array.from({ length: MAX_P }, () => new THREE.Vector4(0, 0, -999, 0));
     this.u = { tSkin: { value: this.rt.texture }, tCream: { value: this.creamTex }, uCream: { value: 1 }, uGel: { value: 0 }, uN: { value: 0 }, uA: { value: arr() }, uB: { value: arr() }, uC: { value: arr() }, uSq: { value: new THREE.Vector4() }, uSqAx: { value: new THREE.Vector3(1, 0, 0) }, uDark: { value: 0 }, uOil: { value: 1 } };
     this.bake = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide,
-      uniforms: { skin: { value: new THREE.Color() }, lip: { value: new THREE.Color() }, hair: { value: new THREE.Color() }, scalp: { value: 1 }, beard: { value: 0 }, freckle: { value: 0 }, blush: { value: 1 }, age: { value: 0 }, seed: { value: 0 }, off: { value: new THREE.Vector2() }, L: { value: LIP_OUT.map(a => new THREE.Vector2(...a)) } },
-      vertexShader: `attribute vec3 aCanon;varying vec3 c;uniform vec2 off;void main(){c=aCanon;gl_Position=vec4(uv*2.-1.+off,0.,1.);}`,
+      uniforms: { skin: { value: new THREE.Color() }, lip: { value: new THREE.Color() }, hair: { value: new THREE.Color() }, scalp: { value: 1 }, beard: { value: 0 }, freckle: { value: 0 }, blush: { value: 1 }, age: { value: 0 }, seed: { value: 0 }, L: { value: LIP_OUT.map(a => new THREE.Vector2(...a)) } },
+      vertexShader: `attribute vec3 aCanon;varying vec3 c;void main(){c=aCanon;gl_Position=vec4(uv*2.-1.,0.,1.);}`,
       fragmentShader: NOISE + /* glsl */`varying vec3 c;uniform vec3 skin,lip,hair;uniform float scalp,beard,freckle,blush,age,seed;uniform vec2 L[20];
       float lipd(vec2 p){float d=1e9,s=1.;for(int i=0,j=19;i<20;j=i,i++){vec2 e=L[j]-L[i],w=p-L[i],b=w-e*clamp(dot(w,e)/dot(e,e),0.,1.);d=min(d,dot(b,b));bvec3 k=bvec3(p.y>=L[i].y,p.y<L[j].y,e.x*w.y>e.y*w.x);if(all(k)||all(not(k)))s*=-1.;}return s*sqrt(d);}
       void main(){vec3 p=c+seed,m=vec3(abs(c.x),c.yz);vec3 a=skin;
@@ -114,13 +116,18 @@ export class Skin {
     };
     const g = head.parts.skin.geo; this.mesh = new THREE.Mesh(g, this.mat); this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.bakeScene = new THREE.Scene(); const bm = new THREE.Mesh(g, this.bake); bm.frustumCulled = false; this.bakeScene.add(bm); this.bakeCam = new THREE.Camera();
+    // Cheap second pass: spreads skin colour a few pixels past the texture edges so no seam shows. Empty pixels have alpha 0.
+    this.fill = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: this.raw.texture }, base: { value: new THREE.Vector3() } }, vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader: `uniform sampler2D t;uniform vec3 base;void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(t,0)-1;vec4 c=texelFetch(t,p,0);for(int r=1;r<9&&c.a<.1;r++)for(int i=0;i<8&&c.a<.1;i++){float a=float(i)*.7853982;c=texelFetch(t,clamp(p+ivec2(round(vec2(cos(a),sin(a))*float(r))),ivec2(0),m),0);}gl_FragColor=c.a<.1?vec4(base,.5):c;}` });
+    this.fillScene = new THREE.Scene(); const fq = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.fill); fq.frustumCulled = false; this.fillScene.add(fq);
   }
   setLook(l) {
     const u = this.bake.uniforms; u.skin.value.set(l.skin); u.lip.value.set(l.lip); u.hair.value.set(l.hair);
     for (const k of ['scalp', 'beard', 'freckle', 'blush', 'seed']) u[k].value = l[k] ?? u[k].value;
     const lum = u.skin.value.r * .3 + u.skin.value.g * .6 + u.skin.value.b * .1; this.u.uDark.value = THREE.MathUtils.clamp(1 - lum / .22, 0, 1) * .8;
     const c = u.skin.value, old = new THREE.Color(), oa = this.r.getClearAlpha(); this.r.getClearColor(old);
-    this.r.setRenderTarget(this.rt); this.r.setClearColor(new THREE.Color(Math.sqrt(c.r), Math.sqrt(c.g), Math.sqrt(c.b)), .5); this.r.clear(); const ac = this.r.autoClear; this.r.autoClear = false; for (const px of [9, 5, 2, 0]) for (let i = 0; i < (px ? 8 : 1); i++) { const a = i * Math.PI / 4; u.off.value.set(Math.cos(a) * px * 2 / 4096, Math.sin(a) * px * 2 / 2048); this.r.render(this.bakeScene, this.bakeCam); } this.r.autoClear = ac; this.r.setRenderTarget(null); this.r.setClearColor(old, oa);
+    this.r.setRenderTarget(this.raw); this.r.setClearColor(0x000000, 0); this.r.clear(); this.r.render(this.bakeScene, this.bakeCam);
+    this.fill.uniforms.base.value.set(Math.sqrt(c.r), Math.sqrt(c.g), Math.sqrt(c.b)); this.r.setRenderTarget(this.rt); this.r.render(this.fillScene, this.bakeCam); this.r.setRenderTarget(null); this.r.setClearColor(old, oa);
   }
   clearCream() { this.cream2d.globalCompositeOperation = 'source-over'; this.cream2d.fillStyle = '#000'; this.cream2d.fillRect(0, 0, 1024, 1024); this.creamTex.needsUpdate = true; }
   dab(u, v, size) { if (u >= .5) return; const x = u * 2 * 1024, y = (1 - v) * 1024, g = this.cream2d, a = g.createRadialGradient(x, y, 0, x, y, size); a.addColorStop(0, 'rgba(255,255,255,.34)'); a.addColorStop(.6, 'rgba(255,255,255,.2)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(x - size, y - size, size * 2, size * 2); this.creamTex.needsUpdate = true; }

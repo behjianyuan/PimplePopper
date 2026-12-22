@@ -31,6 +31,7 @@ Browsers block 3D files opened straight from disk, so use any small web server:
 - `js/skin.js`: skin, pimple, wound, cream and patch shader
 - `js/hair.js`: hair, brows, lashes, eyes
 - `js/tools.js`, `js/fx.js`, `js/audio.js`: tools, pus and blood, synthesised sound
+- `js/quality.js`: graphics level for desktop and phones; force one with `?q=0`, `?q=1` or `?q=2`
 - `js/faces.js`: the six faces; add your own here
 - `tools/prepare-head.mjs`: rebuilds `assets/head.bin` from the original model files
 

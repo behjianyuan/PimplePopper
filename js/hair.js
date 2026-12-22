@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { bandP } from './head.js';
 import { NOISE } from './skin.js';
+import { Q } from './quality.js';
 
 export function rng(seed) { let s = (seed * 2654435761) >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -47,7 +48,7 @@ export function buildHair(head, style, color, seed) {
     const a = V().fromArray(rs, T[t] * 3), b = V().fromArray(rs, T[t + 1] * 3), c = V().fromArray(rs, T[t + 2] * 3), ar = b.clone().sub(a).cross(c.clone().sub(a)).length(); area += ar; cand.push([area, a, b, c, tp]); }
   const pick = () => { const r = rand() * area; let lo = 0, hi = cand.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; cand[m][0] < r ? lo = m + 1 : hi = m; } const [, a, b, c, tp] = cand[lo]; let u = rand(), v = rand(); if (u + v > 1) { u = 1 - u; v = 1 - v; } return { p: a.clone().multiplyScalar(1 - u - v).addScaledVector(b, u).addScaledVector(c, v), tp }; };
   const noise = (p, s, k) => Math.sin(p.x * s + k) * Math.sin(p.y * s * 1.13 + k * 2.1) + Math.sin(p.z * s * .91 + k * 1.7) * Math.sin(p.x * s * .7 - k);
-  const out = []; const small = Math.min(innerWidth, innerHeight) < 600 ? .6 : 1; let width = .055;
+  const out = []; const small = Q.hair, wide = Math.min(1.5, Math.pow(small, -.5)); let width = .055;
   const bunC = skull.proj(V(0, 12, -11), 1.9);
   if (style === 'slick' || style === 'bun') {
     const N = 15000 * small, M = 9; width = .075;
@@ -68,7 +69,7 @@ export function buildHair(head, style, color, seed) {
     const N = 7600 * small, M = 16; width = .085;
     for (let i = 0; i < N; i++) { const { p, tp } = pick(), n = p.clone().sub(C).normalize(), len = (tp ? 4.4 : 2.6) * (.55 + .5 * rand()) + .5 * noise(p, .9, 2), d = n.clone().add(V((rand() - .5) * .7, (rand() - .5) * .7 + .1, (rand() - .5) * .7 - .1)).normalize(), a = V(rand() - .5, rand() - .5, rand() - .5).cross(d).normalize(), b = d.clone().cross(a), rad = .16 + rand() * .2, turns = (2.2 + rand() * 2) * 6.28, ph = rand() * 6.28, pts = []; for (let j = 0; j < M; j++) { const t = j / (M - 1); pts.push(p.clone().addScaledVector(d, len * t).addScaledVector(a, Math.cos(ph + t * turns) * rad * Math.min(1, t * 5)).addScaledVector(b, Math.sin(ph + t * turns) * rad * Math.min(1, t * 5))); } out.push({ p: pts, r: rand() }); }
   }
-  const mesh = new THREE.Mesh(strandGeo(out, C), strandMaterial(color, width, { shine: style === 'curly' ? .5 : style === 'buzz' ? .4 : 1, root: style === 'curly' ? .16 : .34 })); mesh.frustumCulled = false; group.add(mesh); group.userData.strands = [mesh];
+  const mesh = new THREE.Mesh(strandGeo(out, C), strandMaterial(color, width * wide, { shine: style === 'curly' ? .5 : style === 'buzz' ? .4 : 1, root: style === 'curly' ? .16 : .34 })); mesh.frustumCulled = false; group.add(mesh); group.userData.strands = [mesh];
   if (style !== 'buzz') { // dark under-volume so the scalp never shows through
     const lift = { slick: .12, bun: .10, crop: .2, curly: 1.5 }[style], g = new THREE.SphereGeometry(1, 72, 40, 0, Math.PI * 2, 0, Math.PI * .72), P = g.attributes.position, d = V(); for (let i = 0; i < P.count; i++) { d.fromBufferAttribute(P, i).normalize(); const r = skull.R(d); const q = d.clone().multiplyScalar(r).add(C), b = bandP(q.x, q.y, q.z); let l = THREE.MathUtils.lerp(-3, lift, THREE.MathUtils.smoothstep(b, .2, 1.3)); if (q.z < -2.4 && b < 0) l = Math.max(l, THREE.MathUtils.lerp(-3, lift * .5, THREE.MathUtils.smoothstep(q.y, -4.6, -3.2) * THREE.MathUtils.smoothstep(-q.z, 2.4, 3.6))); P.setXYZ(i, d.x * (r + l) + C.x, d.y * (r + l) + C.y, d.z * (r + l) + C.z); } g.computeVertexNormals();
     const cap = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(.28), roughness: 1, side: THREE.DoubleSide })); cap.castShadow = true; group.add(cap);
