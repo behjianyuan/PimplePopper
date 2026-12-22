@@ -1,0 +1,44 @@
+// Tool models. Local space: origin = contact point on skin, +Z = away from the skin, X = across the pimple.
+import * as THREE from 'three';
+const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
+export const TOOLS = {
+  fingers: { name: 'Fingers', hint: 'Press and hold to squeeze', rate: { white: .75, black: .5, red: .55, cyst: .42 }, irritate: .34, flow: 1 },
+  extractor: { name: 'Extractor', hint: 'Press and hold to push the loop down', rate: { white: .9, black: 1.05, red: .5, cyst: .4 }, irritate: .18, flow: 1.25 },
+  needle: { name: 'Lancet', hint: 'Press and hold to pierce the top', rate: { white: 1.7, black: .4, red: 1.1, cyst: 1.05 }, irritate: .12, flow: .62 },
+  tweezers: { name: 'Tweezers', hint: 'Press and hold to grip and pull', rate: { white: .7, black: 1.5, red: .4, cyst: .32 }, irritate: .24, flow: .95 },
+  vacuum: { name: 'Vacuum', hint: 'Press and hold to suck it out', rate: { white: .85, black: 1.1, red: .62, cyst: .5 }, irritate: .2, flow: 1.5 },
+};
+const steel = () => new THREE.MeshStandardMaterial({ color: '#cfd6da', metalness: 1, roughness: .22 });
+const shade = o => { o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; };
+const aim = (o, d) => { o.quaternion.setFromUnitVectors(UP, d.clone().normalize()); return o; };
+
+function finger(mat) { // gloved fingertip, tip at origin, body along +Y, pad facing -Z
+  const S = 40, R = 90, len = 11, pos = [], uv = [], idx = [];
+  for (let j = 0; j <= R; j++) { const t = j / R, y = len * Math.pow(t, 1.5); const dome = y < .8 ? Math.sqrt(Math.max(0, 1 - Math.pow(1 - y / .8, 2))) : 1; const r = dome * (.68 + .10 * THREE.MathUtils.smoothstep(y, .6, 2) + .07 * Math.exp(-Math.pow((y - 3.1) / .7, 2)) + .10 * Math.exp(-Math.pow((y - 7.2) / 1, 2)) + .02 * y / len);
+    for (let i = 0; i <= S; i++) { const a = i / S * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); let x = c * r, z = s * r * .88; if (s < 0) z *= 1 - .14 * Math.exp(-Math.pow((y - 1.1) / .7, 2)) * -s;
+      const cr = Math.exp(-Math.pow((y - 3.1) / .55, 2)) + Math.exp(-Math.pow((y - 7.2) / .8, 2)); const w = (Math.sin(y * 15 + Math.sin(a * 2) * 1.4) * .022 * cr + Math.sin(a * 5 + y * 1.7) * Math.sin(y * 2.3 + a) * .012) * dome; x += c * w; z += s * w;
+      const nail = Math.exp(-Math.pow((y - .75) / .5, 4)) * Math.max(0, s); z += nail * .035;
+      const bend = y > 3.1 ? Math.pow(y - 3.1, 1.6) * .085 : 0; pos.push(x, y, z - bend * .9 - y * y * .004); uv.push(i / S, t); if (j < R && i < S) { const k = j * (S + 1) + i; idx.push(k, k + S + 1, k + 1, k + 1, k + S + 1, k + S + 2); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return new THREE.Mesh(g, mat);
+}
+export class ToolSet {
+  constructor() {
+    this.root = new THREE.Group(); this.root.visible = false; this.models = {}; this.press = 0; this.hover = 1; const st = steel();
+    const glove = new THREE.MeshPhysicalMaterial({ color: '#4a76bd', roughness: .42, clearcoat: .25, clearcoatRoughness: .45, sheen: .3, sheenRoughness: .5, sheenColor: new THREE.Color('#9fc0ff') });
+    const add = (k, g, upd) => { this.root.add(shade(g)); g.visible = false; this.models[k] = { g, upd }; };
+    { const g = new THREE.Group(), L = new THREE.Group(), R = new THREE.Group(); for (const [h, s] of [[L, -1], [R, 1]]) { const f = finger(glove), dir = V(s * .80, -.34, .56).normalize(), pad = V(-s * .56, 0, -.8); const y = dir, z = pad.clone().addScaledVector(y, -pad.dot(y)).normalize().negate(), x = y.clone().cross(z); f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z)); h.add(f); g.add(h); }
+      add('fingers', g, (p, r, wob) => { const gap = THREE.MathUtils.lerp(r * 1.9 + .5, r * .75 + .04, p); L.position.set(-gap + wob, 0, .36 - .16 * p); R.position.set(gap + wob, 0, .36 - .16 * p); }); }
+    { const g = new THREE.Group(), loop = new THREE.Mesh(new THREE.TorusGeometry(.4, .055, 14, 44), st), dir = V(.62, -.52, .58).normalize(); loop.scale.set(1, 1.25, 1); const h = new THREE.Group(); const pts = [V(.26, -.40, .02), V(.55, -.75, .16), V(1.2, -1.25, .75), V(1.2, -1.25, .75).addScaledVector(dir, 2)]; h.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 30, .065, 12), st)); const rod = aim(new THREE.Mesh(new THREE.CylinderGeometry(.19, .16, 8, 6), st), dir); rod.position.copy(pts[3]).addScaledVector(dir, 3.9); h.add(rod); for (let i = 0; i < 9; i++) { const k = aim(new THREE.Mesh(new THREE.TorusGeometry(.18, .025, 6, 20), st), dir); k.quaternion.setFromUnitVectors(V(0, 0, 1), dir); k.position.copy(pts[3]).addScaledVector(dir, .4 + i * .16); h.add(k); } g.add(loop, h);
+      add('extractor', g, (p, r) => { const s = Math.max(.8, r * 2.7); loop.scale.set(s, s * 1.25, 1); h.position.set(.26 * (s - 1), -.4 * (s * 1.0 - 1), 0); g.position.z = .08 - .1 * p; }); }
+    { const g = new THREE.Group(), dir = V(.42, -.36, .83).normalize(), n = aim(new THREE.Mesh(new THREE.CylinderGeometry(.05, .004, 2.4, 14), st), dir); n.position.copy(dir).multiplyScalar(1.2); const b = aim(new THREE.Mesh(new THREE.CapsuleGeometry(.24, 6, 8, 24), new THREE.MeshPhysicalMaterial({ color: '#e9efee', roughness: .3, clearcoat: .6 })), dir); b.position.copy(dir).multiplyScalar(5.5); const c = aim(new THREE.Mesh(new THREE.CylinderGeometry(.25, .12, .5, 24), new THREE.MeshStandardMaterial({ color: '#ff6b57', roughness: .4 })), dir); c.position.copy(dir).multiplyScalar(2.35); g.add(n, b, c); add('needle', g, (p, r) => { g.position.copy(dir).multiplyScalar(.05 + r * .3 - .16 * p); }); }
+    { const g = new THREE.Group(), dir = V(.42, -.52, .74).normalize(), arms = []; const sh = V(1, 0, 0).addScaledVector(dir, -dir.x).normalize(); for (const s of [-1, 1]) { const c = new THREE.CatmullRomCurve3([V(0, 0, 0), dir.clone().multiplyScalar(1.2).addScaledVector(sh, s * .16), dir.clone().multiplyScalar(4).addScaledVector(sh, s * .55), dir.clone().multiplyScalar(9).addScaledVector(sh, s * .06)]); const sp = new THREE.Shape(); sp.absellipse(0, 0, .05, .2, 0, 6.283); const m = new THREE.Mesh(new THREE.TubeGeometry(c, 40, .1, 10), st); const P = m.geometry.attributes.position; const q = V(), wide = dir.clone().cross(sh); for (let i = 0; i < P.count; i++) { const ring = Math.floor(i / 11) / 40, ctr = c.getPointAt(Math.min(1, ring)); q.fromBufferAttribute(P, i).sub(ctr); const w = q.dot(wide), k = THREE.MathUtils.smoothstep(ring, 0, .25); q.addScaledVector(wide, w * (k * 2.2 - .3)).multiplyScalar(.45 + .55 * k); P.setXYZ(i, ctr.x + q.x, ctr.y + q.y, ctr.z + q.z); } m.geometry.computeVertexNormals(); arms.push([m, s]); g.add(m); }
+      add('tweezers', g, (p, r) => { for (const [m, s] of arms) m.position.copy(sh).multiplyScalar(s * THREE.MathUtils.lerp(.12 + r, .05 + r * .3, Math.min(1, p * 2.5))); g.position.z = .06 + p * .22; }); }
+    { const g = new THREE.Group(), dir = V(.28, -.42, .86).normalize(), pr = (pts, m) => aim(new THREE.Mesh(new THREE.LatheGeometry(pts.map(a => new THREE.Vector2(...a)), 40), m), dir); const clear = new THREE.MeshPhysicalMaterial({ color: '#e6f4f2', roughness: .08, transparent: true, opacity: .42, side: THREE.DoubleSide, clearcoat: 1, depthWrite: false }), white = new THREE.MeshPhysicalMaterial({ color: '#f3f5f4', roughness: .28, clearcoat: .7 }); g.add(pr([[.3, 0], [.36, .02], [.38, .5], [.62, 1.5], [.66, 1.9]], clear), pr([[.0, 1.9], [.7, 1.9], [.78, 2.1], [.95, 4], [1, 7], [.9, 10], [.0, 10.3]], white), pr([[.70, 1.92], [.80, 1.98], [.80, 2.2], [.74, 2.26]], new THREE.MeshStandardMaterial({ color: '#ff6b57', roughness: .35 }))); add('vacuum', g, (p, r, wob) => { g.position.set(wob * .4, 0, .06 - .06 * p); g.scale.setScalar(Math.max(1, r * 2.2)); }); this.vacDir = dir; }
+    { const g = new THREE.Group(), f = finger(glove), y = V(.45, -.62, .64).normalize(), pad = V(0, 0, -1), z = pad.clone().addScaledVector(y, -pad.dot(y)).normalize().negate(); f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(y.clone().cross(z), y, z)); f.position.set(0, .3, .5); const b = new THREE.Mesh(new THREE.SphereGeometry(.42, 24, 16), new THREE.MeshPhysicalMaterial({ color: '#f4f2ec', roughness: .35, clearcoat: .5 })); b.scale.set(1.1, 1, .45); b.position.z = .12; this.blob = b; g.add(f, b); add('cream', g, () => {}); }
+    this.kind = 'fingers';
+  }
+  use(k) { this.kind = k; for (const n in this.models) this.models[n].g.visible = n === k; }
+  place(pos, normal, right, r, press, hover, wob = 0) {
+    const Z = normal, X = right.clone().addScaledVector(Z, -right.dot(Z)).normalize(), Y = Z.clone().cross(X); this.root.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z)); this.root.position.copy(pos).addScaledVector(Z, hover); this.models[this.kind].upd(press, r, wob);
+  }
+}
