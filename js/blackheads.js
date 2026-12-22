@@ -32,8 +32,11 @@ export class BlackField {
   }
   dispose() { for (const m of [this.pore, this.plug, this.cap]) { m.geometry.dispose(); m.material.dispose(); m.dispose(); } }
   update(force) {
+    const sq = this.sq?.uSq.value, ax = this.sq?.uSqAx.value, W = sq ? sq.w : 0; if (Math.abs(W) > .001 || this.wasSq) this.dirty = true; this.wasSq = Math.abs(W) > .001;
     if (!this.dirty && !force) return; this.dirty = false; const p = V(), n = V(), d = V(), q = new THREE.Quaternion(), s = V(), m = new THREE.Matrix4(), e = V();
-    for (let i = 0; i < this.n; i++) { const a = this.roots[i], S = this.S[i], r = S.r; this.head.at(a, this.head.cur, p); this.head.normalAt(a, n); q.setFromUnitVectors(UP, n); const open = this.alive[i] ? 1.22 : .7 * (1 - this.closed); this.pore.setMatrixAt(i, open > .05 ? m.compose(e.copy(p), q, s.set(r * open, r * open, r * (this.alive[i] ? .22 : .16))) : HIDE);
+    for (let i = 0; i < this.n; i++) { const a = this.roots[i], S = this.S[i], r = S.r; this.head.at(a, this.head.cur, p); this.head.normalAt(a, n);
+      if (W) { const dx = this.rest[i * 3] - sq.x, dy = this.rest[i * 3 + 1] - sq.y, dz = this.rest[i * 3 + 2] - sq.z, f = Math.exp(-(dx * dx + dy * dy + dz * dz) / 1.3), up = Math.max(W, 0), al = dx * ax.x + dy * ax.y + dz * ax.z; p.addScaledVector(ax, -al * .42 * f * up).addScaledVector(n, f * (.16 * up + .22 * Math.min(W, 0))); } // same bulge the skin shader applies while a tool presses
+      q.setFromUnitVectors(UP, n); const open = this.alive[i] ? 1.22 : .7 * (1 - this.closed); this.pore.setMatrixAt(i, open > .05 ? m.compose(e.copy(p), q, s.set(r * open, r * open, r * (this.alive[i] ? .22 : .16))) : HIDE);
       const x = this.ext[i], l = this.len[i]; if (l <= .01) { this.plug.setMatrixAt(i, HIDE); this.cap.setMatrixAt(i, HIDE); continue; }
       const h = x * S.L; d.copy(n); if (x > .02) { d.x += S.tw * x * .6 + this.pull[i * 3] * 1.2; d.y += S.tz * x * .6 - x * x * .15 + this.pull[i * 3 + 1] * 1.2; d.z += this.pull[i * 3 + 2] * 1.2; d.normalize(); q.setFromUnitVectors(UP, d); } p.x += this.fly[i * 3]; p.y += this.fly[i * 3 + 1]; p.z += this.fly[i * 3 + 2];
       this.plug.setMatrixAt(i, h > .012 ? m.compose(p, q, s.set(r * .72 * l, r * .72 * l, h * l)) : HIDE); this.cap.setMatrixAt(i, m.compose(e.copy(p).addScaledVector(d, h * l), q, s.set(r * .95 * l, r * .95 * l, r * (.42 + .3 * Math.min(1, x * 3)) * l))); }
