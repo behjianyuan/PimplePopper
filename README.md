@@ -1,6 +1,8 @@
 # Pimple Popper
 
-Pick a face, pick how bad the breakout is, and pop every last one. Then calm the skin down and see the before and after.
+Pick a treatment (pimples, facial hair or nose hair), pick a face, pick how bad it is, and clear every last bit. Then calm the skin down and see the before and after.
+
+The Brazilian wax only comes off when you pull fast enough. Too slow and it stays stuck.
 
 It is a plain static site: no build step, no server code, no external requests.
 
@@ -19,10 +21,13 @@ Browsers block 3D files opened straight from disk, so use any small web server:
 | Action | Mouse / touch | Keyboard |
 | --- | --- | --- |
 | Squeeze | Press and hold a pimple | Hold `Space` |
+| Remove hair | Drag the tool over it; press and pull with fingers or tweezers | `Space` |
+| Wax a beard | Drag to spread, then yank the loose end | |
+| Wax a nostril | Tap it, wait for it to set, then yank the stick | |
 | Find the next spot | **Find next** | `N` |
-| Turn the head | Drag anywhere else | `←` `→` |
+| Turn the head | Drag bare skin or the background | `←` `→` |
 | Zoom | Wheel / pinch | |
-| Change tool | Tool bar | `1` to `5` |
+| Change tool | Tool bar | `1` to `6` |
 
 ## Code map
 
@@ -31,6 +36,8 @@ Browsers block 3D files opened straight from disk, so use any small web server:
 - `js/skin.js`: skin, pimple, wound, cream and patch shader
 - `js/hair.js`: hair, brows, lashes, eyes
 - `js/tools.js`, `js/fx.js`, `js/audio.js`: tools, pus and blood, synthesised sound
+- `js/hairgame.js`: hair growth, hair tools, wax and pull speed (`need()` sets how fast is fast enough)
+- `js/feel.js`: pain and begging expressions, tears, breathing
 - `js/quality.js`: graphics level for desktop and phones; force one with `?q=0`, `?q=1` or `?q=2`
 - `js/faces.js`: the six faces; add your own here
 - `tools/prepare-head.mjs`: rebuilds `assets/head.bin` from the original model files

@@ -4,21 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Pimple Popper</title>
-<meta name="description" content="Pick a face, pick a breakout, and pop every last one.">
+<meta name="description" content="Pop pimples, shave beards and wax nose hair on a realistic 3D face.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23ff6b57'/><circle cx='16' cy='16' r='6' fill='%23fff3c4'/></svg>">
 <link rel="stylesheet" href="css/style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
 <body data-mode="loading">
-<canvas id="view" aria-label="A 3D face. Press and hold a pimple to pop it. Press N to find the next one and Space to squeeze."></canvas>
+<canvas id="view" aria-label="A 3D face. Work on it with the tools below. Press N to find the next spot and Space to treat it."></canvas>
 
 <section id="loading"><h1>Pimple Popper</h1><div class="track"><i id="loadbar"></i></div><p id="loadmsg">Getting the patient ready</p></section>
 
 <section id="setup" class="panel">
   <h1>Pimple Popper</h1>
+  <h2 id="gl">Choose a treatment</h2>
+  <div id="games" role="radiogroup" aria-labelledby="gl"><button type="button" role="radio" aria-checked="true" data-game="pimple">Pimples</button><button type="button" role="radio" aria-checked="false" data-game="beard">Facial hair</button><button type="button" role="radio" aria-checked="false" data-game="nose">Nose hair</button></div>
   <h2 id="fl">Choose a face</h2>
   <div id="faces" role="radiogroup" aria-labelledby="fl"></div>
-  <label for="amount">How many pimples? <output id="amountout" for="amount"></output></label>
+  <label for="amount"><span id="amountq">How many pimples?</span> <output id="amountout" for="amount"></output></label>
   <input id="amount" type="range" min="4" max="40" value="16">
   <button id="start" class="go" type="button">Start popping</button>
 </section>
@@ -26,18 +28,19 @@
 <header id="hud"><div id="tally" aria-live="polite"><b id="count">0</b> <span id="countlabel">pimples left</span><div class="track"><i id="bar"></i></div></div>
 <nav><button id="next" type="button" title="Next spot (N)">Find next</button><button id="mute" type="button" aria-pressed="false">Sound on</button><button id="quit" type="button">New face</button></nav></header>
 <p id="hint" class="gone"></p>
+<div id="meter" aria-hidden="true"><span>Pull speed</span><div><i id="speed"></i><b></b></div></div>
 <div id="dock" role="group" aria-label="Tools"></div>
 
 <section id="offer" class="panel">
-  <h2>All popped. Now calm the skin down.</h2>
-  <p>Untreated spots heal slower and can leave marks.</p>
-  <div class="cares"><button type="button" data-care="cream"><b>Healing cream</b><span>Rub it in</span></button><button type="button" data-care="gel"><b>Aloe gel</b><span>Smooth it on</span></button><button type="button" data-care="patch"><b>Pimple patches</b><span>Tap to stick</span></button></div>
+  <h2 id="offerh">All popped. Now calm the skin down.</h2>
+  <p id="offerp">Untreated spots heal slower and can leave marks.</p>
+  <div class="cares"><button type="button" data-care="cream"><b>Healing cream</b><span>Rub it in</span></button><button type="button" data-care="gel"><b>Aloe gel</b><span>Smooth it on</span></button><button type="button" data-care="patch"><b>Pimple patches</b><span>Tap to stick</span></button><button type="button" data-care="ice" hidden><b>Cold pack</b><span>Glide it over</span></button></div>
   <button type="button" class="plain" data-care="skip">Skip aftercare</button>
 </section>
 <div id="day" aria-live="off">Day 1</div>
 
 <section id="result">
-  <div id="compare"><img id="imgA" alt="After: the healed face"><img id="imgB" alt="Before: the face covered in pimples"><em class="l">Before</em><em class="r">After</em><div class="bar" aria-hidden="true"></div><input id="split" type="range" min="0" max="100" value="50" aria-label="Slide between before and after"></div>
+  <div id="compare"><img id="imgA" alt="After: the healed face"><img id="imgB" alt="Before: the face before treatment"><em class="l">Before</em><em class="r">After</em><div class="bar" aria-hidden="true"></div><input id="split" type="range" min="0" max="100" value="50" aria-label="Slide between before and after"></div>
   <div class="card"><h2 id="verdict">Clear skin</h2><dl id="stats"></dl><p id="tip"></p><button id="again" class="go" type="button">Choose another face</button><div class="two"><button id="same" class="plain" type="button">Same face again</button><button id="save" class="plain" type="button">Save picture</button></div></div>
 </section>
 <script type="module" src="js/main.js"></script>

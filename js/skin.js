@@ -24,7 +24,7 @@ export class Skin {
     this.creamCanvas = document.createElement('canvas'); this.creamCanvas.width = this.creamCanvas.height = 1024;
     this.cream2d = this.creamCanvas.getContext('2d'); this.creamTex = new THREE.CanvasTexture(this.creamCanvas); this.creamTex.colorSpace = THREE.NoColorSpace; this.clearCream();
     const arr = () => Array.from({ length: MAX_P }, () => new THREE.Vector4(0, 0, -999, 0));
-    this.u = { tSkin: { value: this.rt.texture }, tCream: { value: this.creamTex }, uCream: { value: 1 }, uGel: { value: 0 }, uN: { value: 0 }, uA: { value: arr() }, uB: { value: arr() }, uC: { value: arr() }, uSq: { value: new THREE.Vector4() }, uSqAx: { value: new THREE.Vector3(1, 0, 0) }, uDark: { value: 0 }, uOil: { value: 1 } };
+    this.u = { tSkin: { value: this.rt.texture }, tCream: { value: this.creamTex }, uCream: { value: 1 }, uFlush: { value: 1 }, uGel: { value: 0 }, uN: { value: 0 }, uA: { value: arr() }, uB: { value: arr() }, uC: { value: arr() }, uSq: { value: new THREE.Vector4() }, uSqAx: { value: new THREE.Vector3(1, 0, 0) }, uDark: { value: 0 }, uOil: { value: 1 } };
     this.bake = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, side: THREE.DoubleSide,
       uniforms: { skin: { value: new THREE.Color() }, lip: { value: new THREE.Color() }, hair: { value: new THREE.Color() }, scalp: { value: 1 }, beard: { value: 0 }, freckle: { value: 0 }, blush: { value: 1 }, age: { value: 0 }, seed: { value: 0 }, L: { value: LIP_OUT.map(a => new THREE.Vector2(...a)) } },
       vertexShader: `attribute vec3 aCanon;varying vec3 c;void main(){c=aCanon;gl_Position=vec4(uv*2.-1.,0.,1.);}`,
@@ -70,16 +70,16 @@ export class Skin {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
         ${NOISE}
         #define MP ${MAX_P}
-        varying vec3 vR,vC,vNo;varying vec2 vU;varying float vAO;uniform sampler2D tSkin,tCream;uniform float uCream,uGel,uDark,uOil;uniform int uN;uniform vec4 uA[MP],uB[MP],uC[MP];vec3 gSmooth;vec3 gGrad;float gRough,gWet,gAO,gCream;`)
+        varying vec3 vR,vC,vNo;varying vec2 vU;varying float vAO;uniform sampler2D tSkin,tCream;uniform float uFlush,uCream,uGel,uDark,uOil;uniform int uN;uniform vec4 uA[MP],uB[MP],uC[MP];vec3 gSmooth;vec3 gGrad;float gRough,gWet,gAO,gCream;`)
         .replace('#include <lights_physical_pars_fragment>', lp)
         .replace('#include <map_fragment>', /* glsl */`
         vec4 sk=texture2D(tSkin,vU);vec3 alb=sk.rgb*sk.rgb;gRough=sk.a;gGrad=vec3(0);gWet=0.;gAO=vAO;gCream=0.;
-        float px=length(fwidth(vR));
+        float px=length(fwidth(vR)),foll=0.;
         { // pores and fine unevenness
           float zone=.35+blob(vec3(abs(vC.x),vC.yz),vec3(2.6,.6,10.5),vec3(2.6,2.2,3.))+.5*blob(vC,vec3(0,7.,11.),vec3(4.,2.,3.));
           float f1=1.-smoothstep(.022,.075,px);
           if(f1>0.){vec3 q=vR*9.5;vec3 b=floor(q-.5);float md=9.;vec3 mr=vec3(0);for(int i=0;i<2;i++)for(int j=0;j<2;j++)for(int k=0;k<2;k++){vec3 g=b+vec3(i,j,k);vec3 r=g+.2+.6*h33(g)-q;float d=dot(r,r);if(d<md){md=d;mr=r;}}
-            float e=exp(-md*9.);gGrad+=mr*e*-1.15*zone*f1;alb*=1.-.20*e*zone*f1;gRough+=.10*e*f1;}
+            float e=exp(-md*9.);gGrad+=mr*e*-1.15*zone*f1;foll=e*f1;alb*=1.-.20*e*zone*f1;gRough+=.10*e*f1;}
           float f2=1.-smoothstep(.05,.2,px);vec4 n1=noised(vR*3.1),n2=noised(vR*17.);gGrad+=n1.yzw*.055+n2.yzw*.085*f2*(1.-smoothstep(.015,.05,px)*.6);
         }
         float wob=vn(vR*7.)-.5,wob2=vn(vR*19.)-.5;
@@ -103,6 +103,9 @@ export class Skin {
           // hydrocolloid patch
           if(C.z>0.){float pr=max(r*1.75,.42)*mix(1.25,1.,C.z);float m=1.-smoothstep(pr-.02,pr+.012,d0);float ed=gs((d0-pr+.05)/.035);alb=mix(alb,mix(alb,vec3(.86,.77,.66),.42+.4*(1.-smoothstep(0.,pr*.6,d))),m*C.z);gGrad=mix(gGrad,gGrad*.3+dir*-1.1*ed,m*C.z);gRough=mix(gRough,.33,m*C.z);gAO*=1.-.25*gs((d0-pr-.03)/.05)*C.z;}
         }
+        if(vU.x<.5){vec2 cu=vec2(vU.x*2.,vU.y);vec3 mk=texture2D(tCream,cu).rgb;
+          if(mk.g>.004){float fl=smoothstep(.0,.85,mk.g*(.72+.56*vn(vR*4.5)))*uFlush;float hot=clamp(fl*(.82+.75*foll),0.,.88);alb*=mix(vec3(1),mix(vec3(1.03,.45,.42),vec3(.92,.36,.33),uDark),hot);gWet=max(gWet,fl*.22);}
+          if(mk.b>.02){float w=smoothstep(.12,.55,mk.b);float e=1.5/1024.;vec2 g=vec2(texture2D(tCream,cu+vec2(e,0)).b,texture2D(tCream,cu+vec2(0,e)).b)-mk.b;alb=mix(alb,alb*vec3(.80,.42,.10)+vec3(.20,.075,.004),w*.88);gGrad=mix(gGrad,gGrad*.2+noised(vR*vec3(3.,7.,3.)).yzw*.22,w);gGrad+=normalize(cross(vNo,vec3(0,1,0))+1e-4)*g.x*-5.+vec3(0,1,0)*g.y*-5.;gRough=mix(gRough,.12,w);gWet=max(gWet,w);}}
         if(uCream>0.&&vU.x<.5){vec2 cu=vec2(vU.x*2.,vU.y);float cr=texture2D(tCream,cu).r;if(cr>.003){float e=1.6/1024.;float cx=texture2D(tCream,cu+vec2(e,0)).r-cr,cy=texture2D(tCream,cu+vec2(0,e)).r-cr;
           float st=vn(vR*vec3(5.,16.,5.))*.5+vn(vR*11.)*.5;float cov=smoothstep(.05,.98,cr*(.62+.76*st))*uCream;gCream=cov;vec3 cc=mix(vec3(.90,.89,.86),mix(alb*1.04,vec3(.45,.72,.62),.05),uGel);alb=mix(alb,cc,cov*mix(.80,.8,uGel));gGrad=mix(gGrad,gGrad*.25-(noised(vR*vec3(5.,16.,5.)).yzw*.26)*mix(1.,.5,uGel),cov*.9);gRough=mix(gRough,mix(.42,.12,uGel),cov);gWet=max(gWet,cov*uGel);}}
         { float bp=vC.y-.43*vC.z-5.5; gAO*=1.-.6*gs((bp+1.35)/.42); }
@@ -130,7 +133,11 @@ export class Skin {
     this.fill.uniforms.base.value.set(Math.sqrt(c.r), Math.sqrt(c.g), Math.sqrt(c.b)); this.r.setRenderTarget(this.rt); this.r.render(this.fillScene, this.bakeCam); this.r.setRenderTarget(null); this.r.setClearColor(old, oa);
   }
   clearCream() { this.cream2d.globalCompositeOperation = 'source-over'; this.cream2d.fillStyle = '#000'; this.cream2d.fillRect(0, 0, 1024, 1024); this.creamTex.needsUpdate = true; }
-  dab(u, v, size) { if (u >= .5) return; const x = u * 2 * 1024, y = (1 - v) * 1024, g = this.cream2d, a = g.createRadialGradient(x, y, 0, x, y, size); a.addColorStop(0, 'rgba(255,255,255,.34)'); a.addColorStop(.6, 'rgba(255,255,255,.2)'); a.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = a; g.fillRect(x - size, y - size, size * 2, size * 2); this.creamTex.needsUpdate = true; }
+  // One canvas holds three masks: red = cream, green = flushed skin, blue = wax.
+  paint(u, v, size, rgb, k, op = 'screen') { if (u >= .5) return; const x = u * 2 * 1024, y = (1 - v) * 1024, g = this.cream2d, a = g.createRadialGradient(x, y, 0, x, y, size); a.addColorStop(0, `rgba(${rgb},${k})`); a.addColorStop(.6, `rgba(${rgb},${k * .62})`); a.addColorStop(1, `rgba(${rgb},0)`); g.globalCompositeOperation = op; g.fillStyle = a; g.fillRect(x - size, y - size, size * 2, size * 2); g.globalCompositeOperation = 'source-over'; this.creamTex.needsUpdate = true; }
+  dab(u, v, size) { this.paint(u, v, size, '255,0,0', .34); }
+  cool(u, v, size) { this.paint(u, v, size, '255,0,255', .10, 'multiply'); }
+  wipeWax() { const g = this.cream2d; g.globalCompositeOperation = 'multiply'; g.fillStyle = '#ffff00'; g.fillRect(0, 0, 1024, 1024); g.globalCompositeOperation = 'source-over'; this.creamTex.needsUpdate = true; }
   setPimples(list) {
     this.u.uN.value = list.length;
     list.forEach((p, i) => { this.u.uA.value[i].set(p.rest.x, p.rest.y, p.rest.z, p.r); this.u.uB.value[i].set(p.h, p.red, p.head, p.kind === 'black' ? 1 : 0); this.u.uC.value[i].set(p.wound, p.blood, p.patch, p.seed); });

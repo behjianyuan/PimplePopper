@@ -23,7 +23,7 @@ export function strandMaterial(color, width, { shine = 1, root = .3 } = {}) {
       }` });
 }
 // strands: array of {p:[Vector3], r, w}, all with the same point count
-function strandGeo(strands, centre) {
+export function strandGeo(strands, centre) {
   const n = strands.length, m = strands[0].p.length, pos = new Float32Array(n * m * 6), T = new Float32Array(n * m * 6), N = new Float32Array(n * m * 6), S = new Float32Array(n * m * 8), idx = new Uint32Array(n * (m - 1) * 6); let k = 0, q = 0; const t = V(), c = V();
   for (let i = 0; i < n; i++) { const s = strands[i]; for (let j = 0; j < m; j++) { const a = s.p[Math.max(0, j - 1)], b = s.p[Math.min(m - 1, j + 1)], p = s.p[j]; t.subVectors(b, a); if (t.lengthSq() < 1e-9) t.set(0, 1e-3, 0); t.normalize(); if (s.n) c.copy(s.n); else c.subVectors(p, centre).normalize();
     for (let e = 0; e < 2; e++, k++) { pos.set([p.x, p.y, p.z], k * 3); T.set([t.x, t.y, t.z], k * 3); N.set([c.x, c.y, c.z], k * 3); S.set([e ? 1 : -1, j / (m - 1), s.r, s.w ?? 1], k * 4); if (j < m - 1 && !e) { idx.set([k, k + 1, k + 3, k, k + 3, k + 2], q); q += 6; } } } }
@@ -113,12 +113,12 @@ export class FacialHair {
 
 export function buildEyes(head, irisColor) {
   const g = new THREE.SphereGeometry(1, 72, 54); g.rotateX(Math.PI / 2); const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const z = P.getZ(i), a = Math.acos(Math.max(-1, Math.min(1, z))), b = THREE.MathUtils.smoothstep(.62 - a, 0, .62); const r = 1 + .115 * b; P.setXYZ(i, P.getX(i) * r, P.getY(i) * r, z * r); } g.computeVertexNormals();
-  const mat = new THREE.MeshPhysicalMaterial({ roughness: .3, clearcoat: 1, clearcoatRoughness: .03, ior: 1.38 }); const uni = { iris: { value: new THREE.Color(irisColor) }, uPupil: { value: .34 }, uGaze: { value: new THREE.Vector2() } };
+  const mat = new THREE.MeshPhysicalMaterial({ roughness: .3, clearcoat: 1, clearcoatRoughness: .03, ior: 1.38 }); const uni = { iris: { value: new THREE.Color(irisColor) }, uPupil: { value: .34 }, uGaze: { value: new THREE.Vector2() }, uCry: { value: 0 } };
   mat.onBeforeCompile = s => { Object.assign(s.uniforms, uni); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO,vE;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvO=position;vE=(inverse(modelViewMatrix)*vec4(0.,0.,0.,1.)).xyz-position;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vO,vE;uniform vec3 iris;uniform float uPupil;uniform vec2 uGaze;float gA;' + NOISE).replace('#include <map_fragment>', /* glsl */`
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vO,vE;uniform vec3 iris;uniform float uPupil;uniform vec2 uGaze;uniform float uCry;float gA;' + NOISE).replace('#include <map_fragment>', /* glsl */`
       vec3 o=normalize(vO);vec3 e=normalize(vE);const float IR=.405;vec2 q=o.xy/IR;float r0=length(q);
       vec2 pq=q-e.xy/max(e.z,.35)*.26*smoothstep(1.05,.3,r0);float r=length(pq),an=atan(pq.y,pq.x);
-      float vein=smoothstep(.60,.76,fbm(vec3(o.xy*7.,3.)+2.*vn(vO*5.)))*smoothstep(.45,.85,abs(o.x));vec3 sc=mix(vec3(.74,.70,.66),vec3(.70,.42,.36),smoothstep(.45,1.,abs(o.x))*.6);sc=mix(sc,vec3(.6,.16,.12),vein*.5);
+      float vein=smoothstep(.60,.76,fbm(vec3(o.xy*7.,3.)+2.*vn(vO*5.)))*smoothstep(.45,.85,abs(o.x));vec3 sc=mix(vec3(.74,.70,.66),vec3(.70,.42,.36),smoothstep(.45,1.,abs(o.x))*.6);sc=mix(sc,vec3(.6,.16,.12),vein*(.5+.4*uCry));sc=mix(sc,sc*vec3(1.05,.72,.70),uCry*.8);
       float fib=fbm(vec3(cos(an)*9.,sin(an)*9.,r*1.6)),fib2=vn(vec3(cos(an)*26.,sin(an)*26.,r*3.));
       vec3 ic=iris*(.45+1.15*fib*fib2+.35*fib);ic=mix(ic,iris*vec3(1.6,1.15,.7)+.02,smoothstep(.62,.36,r)*.5);ic*=1.-.85*smoothstep(.76,1.,r);ic*=mix(1.,1.7,smoothstep(.3,-.6,pq.y)*.6);
       ic*=smoothstep(uPupil-.02,uPupil+.07,r);float lim=smoothstep(.93,1.10,r0+.02*fib);

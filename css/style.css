@@ -22,6 +22,8 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;touch-
 .face i{font:800 2rem/1 "Segoe UI",sans-serif;color:#fff}
 .face:hover{background:#dbe8e4}.face[aria-checked=true]{background:var(--ink);color:#fff}
 .any{grid-column:span 1}
+#games{display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem;background:#dbe8e4;border-radius:14px;padding:.3rem}#games button{font-weight:600;padding:.6rem .2rem;border-radius:11px;white-space:nowrap}#games button:hover{background:#c9dcd6}#games [aria-checked=true]{background:var(--ink)!important;color:#fff}
+#meter{position:fixed;left:50%;top:max(4.6rem,calc(env(safe-area-inset-top) + 4rem));translate:-50% 0;width:min(320px,70vw);color:#fff;font-weight:700;text-align:center;text-shadow:0 1px 6px #0008;opacity:0;transition:opacity .2s;pointer-events:none}#meter.on{opacity:1}#meter div{position:relative;height:16px;border-radius:8px;background:#12302db0;margin-top:.3rem;overflow:hidden}#meter i{display:block;height:100%;background:var(--pop);transform:scaleX(0);transform-origin:left}#meter b{position:absolute;top:0;bottom:0;left:80%;width:4px;background:#fff}
 label{font-weight:700;display:block}output{font-weight:500;display:block}
 input[type=range]{width:100%;accent-color:var(--deep);height:28px;cursor:pointer}
 .go{background:var(--deep);color:#fff;font-weight:700;font-size:1.1rem;padding:.85rem 1.2rem;border-radius:14px;width:100%;transition:background .2s,transform .12s}.go:hover{background:#ad2c1b}.go:active{transform:scale(.98)}
@@ -49,7 +51,7 @@ dl{display:grid;gap:.45rem}dl div{display:flex;justify-content:space-between;gap
 @media (max-aspect-ratio:1/1){
  #setup{left:.6rem;right:.6rem;top:auto;bottom:calc(.6rem + env(safe-area-inset-bottom));translate:none;transform:translateY(20px);width:auto;padding:1rem;gap:.6rem}
  #setup h1{font-size:1.7rem;margin:0}#faces{display:flex;overflow-x:auto;scrollbar-width:none}.face{flex:0 0 68px}
- #dock{gap:.1rem}#dock button{width:clamp(58px,18.500vw,92px);font-size:.72rem}
+ #dock{gap:.1rem}#dock button{width:min(92px,calc((100vw - 2.2rem)/var(--n,5)));font-size:.7rem;white-space:normal;line-height:1.15;align-content:start}
  #result{flex-direction:column;justify-content:start}#compare{height:auto;width:min(100%,calc((100dvh - 330px)*.8));min-width:min(100%,260px)}.card{padding:1.1rem;gap:.7rem;width:min(460px,100%)}
  #hud{padding-inline:.7rem}#tally{width:auto;white-space:nowrap;font-size:.85rem}nav{flex-wrap:nowrap;gap:.25rem}nav button{font-size:.78rem;padding:.5rem .5rem}.cares button{padding:.7rem .3rem;font-size:.92rem}
 }
